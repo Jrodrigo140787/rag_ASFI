@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual Técnico - ASFI RAG System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-color: #38bdf8;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --code-bg: #000000;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 60px;
+            padding: 40px;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 20px;
+            border: 1px solid #334155;
+        }
+
+        h1 { font-size: 3rem; margin: 0; color: var(--accent-color); font-weight: 800; }
+        .subtitle { font-size: 1.2rem; color: var(--text-muted); }
+
+        .section {
+            margin-bottom: 80px;
+            padding: 30px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            border-left: 6px solid var(--accent-color);
+        }
+
+        h2 { font-size: 2rem; border-bottom: 1px solid #334155; padding-bottom: 10px; margin-top: 0; }
+        
+        .code-block {
+            background: var(--code-bg);
+            padding: 20px;
+            border-radius: 10px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            overflow-x: auto;
+            color: #d1d5db;
+            margin: 20px 0;
+            border: 1px solid #334155;
+        }
+
+        .explanation {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border-left: 3px solid #10b981;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            background: var(--accent-color);
+            color: #000;
+            font-weight: bold;
+            font-size: 0.8rem;
+            margin-bottom: 10px;
+        }
+
+        ul { padding-left: 20px; }
+        li { margin-bottom: 10px; }
+
+        footer { text-align: center; padding: 40px; color: var(--text-muted); font-size: 0.9rem; }
+        
+        strong { color: var(--accent-color); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>⚖️ ASFI RAG System</h1>
+        <p class="subtitle">Manual Maestro de Desarrollo y Documentación de Código</p>
+        <p>Documentación técnica exhaustiva para el mantenimiento y evolución del sistema.</p>
+    </header>
+
+    <!-- SECCIÓN 1: SCRAPING -->
+    <div class="section">
+        <span class="badge">MÓDULO 01</span>
+        <h2>Scraping Inteligente y Captura Dinámica</h2>
+        <p>Este módulo se encarga de navegar el portal de la ASFI, detectando nuevos archivos y descargándolos de forma automatizada. Maneja tanto páginas estáticas como interactivas.</p>
+        
+        <h3>Lógica de Navegación (Playwright + BS4)</h3>
+        <p>El código utiliza una estrategia híbrida: intenta una descarga rápida con <code>requests</code> y, si la página requiere JavaScript (como la RNSF), activa <code>Playwright</code>.</p>
+        
+        <div class="code-block">
+# Fragmento de scraping/downloader.py
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(headless=True)
+    page = browser.new_page()
+    page.goto(url, wait_until="networkidle")
+    html = page.content() # Captura el HTML después de ejecutar el JS
+        </div>
+
+        <div class="explanation">
+            <strong>¿Qué realiza?</strong>
+            <ul>
+                <li><strong>Simulación Humana:</strong> Usa User-Agents modernos para evitar bloqueos.</li>
+                <li><strong>Normalización de Nombres:</strong> Limpia los nombres de archivos para evitar errores en Windows (caracteres prohibidos).</li>
+                <li><strong>Reanudación Inteligente:</strong> Antes de descargar, verifica si el archivo ya existe en <code>data/pdf/</code> para no duplicar trabajo.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 2: INDEXACIÓN -->
+    <div class="section">
+        <span class="badge">MÓDULO 02</span>
+        <h2>Procesamiento de Texto y Base de Datos Vectorial</h2>
+        <p>El "cerebro" del sistema depende de cómo transformamos los PDFs en vectores matemáticos que la IA pueda entender.</p>
+        
+        <h3>Segmentación Semántica (Chunking)</h3>
+        <p>No subimos el PDF completo, lo dividimos en trozos de 1000 caracteres con un solapamiento de 200 para no perder el contexto entre párrafos.</p>
+
+        <div class="code-block">
+# Fragmento de indexing/indexer.py
+text_splitter = RecursiveCharacterTextSplitter(
+    chunk_size=1000,
+    chunk_overlap=200,
+    add_start_index=True
+)
+        </div>
+
+        <div class="explanation">
+            <strong>¿Qué realiza?</strong>
+            <ul>
+                <li><strong>Embeddings Multilingües:</strong> Utiliza el modelo <code>paraphrase-multilingual-MiniLM-L12-v2</code> que entiende perfectamente el español legal.</li>
+                <li><strong>Enriquecimiento de Metadatos:</strong> Cada fragmento guarda el nombre del archivo, el Título de la norma y el enlace original.</li>
+                <li><strong>Persistencia en ChromaDB:</strong> Guarda los vectores en disco (88 MB actualmente) para que las búsquedas sean instantáneas sin re-procesar los PDFs.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 3: MOTOR RAG -->
+    <div class="section">
+        <span class="badge">MÓDULO 03</span>
+        <h2>Motor RAG: Multi-Query y Relevancia MMR</h2>
+        <p>Este es el núcleo de inteligencia. Aquí es donde se decide qué información es relevante para responder al usuario.</p>
+        
+        <h3>Multi-Consulta (Evitando Alucinaciones)</h3>
+        <p>Cuando el usuario pregunta algo, el sistema genera 3 variaciones de la misma pregunta para buscar en la base de datos desde diferentes ángulos.</p>
+
+        <div class="code-block">
+# Fragmento de engine/unified_rag_asfi.py
+advanced_retriever = MultiQueryRetriever.from_llm(
+    retriever=base_retriever,
+    llm=llm_queries,
+    prompt=multi_query_prompt
+)
+        </div>
+
+        <div class="explanation">
+            <strong>¿Qué realiza?</strong>
+            <ul>
+                <li><strong>Filtrado MMR (Maximal Marginal Relevance):</strong> Esta técnica selecciona documentos que son muy relevantes pero que no se repiten entre sí, dando una respuesta más completa.</li>
+                <li><strong>Prompt Engineering:</strong> Define el rol de la IA como "Experto Legal ASFI", obligándola a citar fuentes y prohibiéndole inventar datos.</li>
+                <li><strong>Orquestación:</strong> Combina el contexto recuperado con la pregunta del usuario en una sola instrucción para el LLM (Gemini o Llama).</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- SECCIÓN 4: VISUALIZACIÓN -->
+    <div class="section">
+        <span class="badge">MÓDULO 04</span>
+        <h2>Interfaz de Usuario y Conexión Híbrida</h2>
+        <p>La cara visible del proyecto. Permite la interacción fluida y el control total de los motores de IA.</p>
+        
+        <h3>Gestión de Motores (Local vs Nube)</h3>
+        <p>La aplicación permite alternar dinámicamente entre la potencia de la nube y la privacidad de tu PC local.</p>
+
+        <div class="code-block">
+# Fragmento de ui/asfi_app.py
+engine = st.radio("Seleccionar IA:", ["☁️ Google Gemini", "💻 Ollama (Local)"])
+use_local = "Local" in engine
+unified_rag_asfi.USE_LOCAL_LLM = use_local
+        </div>
+
+        <div class="explanation">
+            <strong>¿Qué realiza?</strong>
+            <ul>
+                <li><strong>Panel de Evidencia:</strong> Muestra en tiempo real los fragmentos exactos que la IA leyó para responder, permitiendo la verificación humana.</li>
+                <li><strong>Historial de Chat:</strong> Mantiene la sesión de conversación para que puedas hacer preguntas de seguimiento.</li>
+                <li><strong>Manejo de Errores:</strong> Si el modelo local falla por falta de memoria RAM, la UI captura el error y sugiere soluciones al usuario.</li>
+            </ul>
+        </div>
+    </div>
+
+    <footer>
+        <p>© 2026 Sistema RAG de Normativa ASFI | Documentación técnica para desarrolladores</p>
+    </footer>
+</div>
+
+</body>
+</html>
